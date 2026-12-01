@@ -1,0 +1,11 @@
+# Workstreams 1-2 (data preparation, fine-tuning, baselines)
+torch>=2.2
+transformers>=4.46
+datasets>=2.20
+accelerate>=0.34
+sentencepiece
+pandas
+pyarrow
+spacy>=3.7
+openai>=1.40
+# then: python -m spacy download en_core_web_sm
