@@ -1,0 +1,14 @@
+{
+  "labeled_removed": 100,
+  "labeled_retained": 100,
+  "wrongly_removed_rate": 0.63,
+  "wrongly_removed_95ci": [
+    0.532,
+    0.718
+  ],
+  "wrongly_retained_rate": 0.05,
+  "wrongly_retained_95ci": [
+    0.022,
+    0.112
+  ]
+}

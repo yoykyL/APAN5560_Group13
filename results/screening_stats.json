@@ -1,0 +1,11 @@
+{
+  "input": 360266,
+  "retained": 265905,
+  "removed": 94361,
+  "removed_pct": 26.19,
+  "unsupported_items_by_type": {
+    "name": 95784,
+    "number": 20247
+  },
+  "checker": "interim (en_core_web_sm)"
+}
