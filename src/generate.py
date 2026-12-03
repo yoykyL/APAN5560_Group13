@@ -69,7 +69,7 @@ def run_local(args, reqs):
             texts = [build_prompt(r["article"], r["unit"], r["target"]) for r in batch]
         else:
             texts = [build_input(r["article"], r["unit"], r["target"]) for r in batch]
-        enc = tok(texts, max_length=512, truncation=True, padding=True, return_tensors="pt").to(device)
+        enc = tok(texts, max_length=args.max_source_len, truncation=True, padding=True, return_tensors="pt").to(device)
         with torch.no_grad():
             gen = model.generate(**enc, max_new_tokens=32, num_beams=max(4, n),
                                  num_return_sequences=n, early_stopping=True)
@@ -146,6 +146,8 @@ def main():
     p.add_argument("--label", help="name stored in the output, e.g. b1 or b2")
     p.add_argument("--num-candidates", type=int, default=1)
     p.add_argument("--batch-size", type=int, default=16)
+    p.add_argument("--max-source-len", type=int, default=512,
+                   help="article tokens the model reads; use the same value as in training (e.g. 256)")
     p.add_argument("--limit", type=int, help="only the first N requests (for a quick test)")
     p.add_argument("--base-url", help="OpenAI-compatible endpoint for a non-OpenAI provider")
     p = sub.add_parser("summarize"); p.add_argument("files", nargs="+")
