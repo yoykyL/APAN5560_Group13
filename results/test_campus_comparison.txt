@@ -1,0 +1,18 @@
+Step 8: Campus set (Columbia News)
+requests file: requests_campus.jsonl
+
+Final validation loss
+  b1: 2.1735  (train 60,000 pairs, 1.0 epoch(s), lr 0.0001, source len 256)
+  b2: 2.2064  (train 60,000 pairs, 1.0 epoch(s), lr 0.0001, source len 256)
+
+Length compliance         b0        b1        b2        
+  words exact             7.4%      33.3%     25.9%     
+  words within ±1         14.8%     59.3%     55.6%     
+  chars at/under limit    22.0%     48.8%     61.0%     
+  all (exact words)       16.2%     42.6%     47.1%     
+  (n = 68: 27 word targets, 41 character targets)
+
+Unsupported name or number (interim checker)
+  b0: 4/68 (5.9%)
+  b1: 16/68 (23.5%)
+  b2: 10/68 (14.7%)

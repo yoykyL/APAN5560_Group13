@@ -45,6 +45,7 @@ def main():
     ap.add_argument("--system", action="append", required=True, help="name=path, repeatable")
     ap.add_argument("--runs", nargs="*", default=[], help="name=run_dir for validation-loss lines, e.g. b1=../runs/b1")
     ap.add_argument("--no-factcheck", action="store_true", help="skip the unsupported-name/number check")
+    ap.add_argument("--checker", help="module with check(article, headline), e.g. fact_check; default: interim checker")
     ap.add_argument("--title", default="System comparison")
     ap.add_argument("--out", help="also save the report to this file")
     args = ap.parse_args()
@@ -78,9 +79,13 @@ def main():
     lines.append("")
 
     if not args.no_factcheck:
-        from screening import InterimChecker
-        checker = InterimChecker()
-        lines.append("Unsupported name or number (interim checker)")
+        if args.checker:
+            from screening import ModuleChecker
+            checker, which = ModuleChecker(args.checker), args.checker
+        else:
+            from screening import InterimChecker
+            checker, which = InterimChecker(), "interim checker"
+        lines.append(f"Unsupported name or number ({which})")
         for n in names:
             rows = data[n]
             missing = [r["id"] for r in rows if r["id"] not in articles]

@@ -58,7 +58,9 @@ def clean_headline(text: str) -> str:
 def run_local(args, reqs):
     import torch
     from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = ("cuda" if torch.cuda.is_available()
+              else "mps" if torch.backends.mps.is_available() else "cpu")
+    print(f"Generating on {device}")
     tok = AutoTokenizer.from_pretrained(args.model)
     model = AutoModelForSeq2SeqLM.from_pretrained(args.model).to(device).eval()
     n = args.num_candidates
