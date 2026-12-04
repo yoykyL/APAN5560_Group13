@@ -1,0 +1,18 @@
+Validation check: 200 CC News validation requests
+requests file: requests_val.jsonl
+
+Final validation loss
+  b1: 2.1735  (train 60,000 pairs, 1.0 epoch(s), lr 0.0001, source len 256)
+  b2: 2.2064  (train 60,000 pairs, 1.0 epoch(s), lr 0.0001, source len 256)
+
+Length compliance         b0        b1        b2        
+  words exact             9.8%      25.0%     21.7%     
+  words within ±1         21.7%     59.8%     64.1%     
+  chars at/under limit    18.5%     64.8%     56.5%     
+  all (exact words)       14.5%     46.5%     40.5%     
+  (n = 200: 92 word targets, 108 character targets)
+
+Unsupported name or number (interim checker)
+  b0: 8/200 (4.0%)
+  b1: 8/200 (4.0%)
+  b2: 3/200 (1.5%)

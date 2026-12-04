@@ -1,0 +1,19 @@
+{
+  "0_raw": 614664,
+  "removed_by_reason": {
+    "article_too_short": 51337,
+    "boilerplate": 23084,
+    "no_title_article_overlap": 14054,
+    "non_news_title": 10272,
+    "title_too_long": 2264,
+    "title_too_short": 1991
+  },
+  "1_after_filters": 511662,
+  "2_after_exact_dedup": 400246,
+  "3_groups": 379543,
+  "4_train": 360266,
+  "4_validation": 19928,
+  "4_test": 20052,
+  "5_train_sampled": 150000,
+  "5_test_eval": 500
+}
