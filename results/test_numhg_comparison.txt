@@ -1,0 +1,18 @@
+Step 8: NumHG test set (1000 articles)
+requests file: requests_numhg.jsonl
+
+Final validation loss
+  b1: 2.1735  (train 60,000 pairs, 1.0 epoch(s), lr 0.0001, source len 256)
+  b2: 2.2064  (train 60,000 pairs, 1.0 epoch(s), lr 0.0001, source len 256)
+
+Length compliance         b0        b1        b2        
+  words exact             7.0%      25.2%     25.8%     
+  words within ±1         17.6%     67.8%     67.6%     
+  chars at/under limit    21.3%     72.1%     71.3%     
+  all (exact words)       14.4%     49.4%     49.3%     
+  (n = 1000: 484 word targets, 516 character targets)
+
+Unsupported name or number (interim checker)
+  b0: 14/1000 (1.4%)
+  b1: 49/1000 (4.9%)
+  b2: 29/1000 (2.9%)

@@ -1,0 +1,18 @@
+Step 8: CC News test set (500 articles)
+requests file: requests_ccnews.jsonl
+
+Final validation loss
+  b1: 2.1735  (train 60,000 pairs, 1.0 epoch(s), lr 0.0001, source len 256)
+  b2: 2.2064  (train 60,000 pairs, 1.0 epoch(s), lr 0.0001, source len 256)
+
+Length compliance         b0        b1        b2        
+  words exact             9.3%      22.5%     20.8%     
+  words within ±1         20.8%     64.8%     64.4%     
+  chars at/under limit    28.4%     65.9%     64.0%     
+  all (exact words)       19.4%     45.4%     43.6%     
+  (n = 500: 236 word targets, 264 character targets)
+
+Unsupported name or number (interim checker)
+  b0: 25/500 (5.0%)
+  b1: 40/500 (8.0%)
+  b2: 18/500 (3.6%)
