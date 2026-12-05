@@ -17,9 +17,91 @@ APAN5560_Group13/
 │   ├── prepare_eval_sets.py  NumHG, XSum, and campus evaluation sets
 │   ├── collect_campus.py   build the campus sheet from saved article pages
 │   ├── screening.py        fact screening of training data + manual review
+│   ├── fact_check.py       headline claim checks and a batch annotation command
+│   ├── evidence_retrieval.py  rank article sentences with original offsets
+│   ├── rerank.py           choose an eligible checked headline and report coverage
+│   ├── repair.py           repair B3 abstentions and recheck each proposed edit
+│   ├── regenerate_b4.py    regenerate abstentions with the local B2 checkpoint
 │   ├── train.py            length-conditioned FLAN-T5 fine-tuning (B1, B2)
 │   └── generate.py         run B0, B1, B2, and the commercial API
+├── tests/                  fact-checking, reranking, and repair regression tests
 └── results/                small metric files (no article text)
+```
+
+## Fact-checking and evidence retrieval
+
+The checker uses the existing spaCy English model. It evaluates detected names, dates, quantities and selected conflicts involving negation or planned events. Quantities are compared in their local predicate and participant context, with normalized units and qualifiers. The rules use USD for an unqualified dollar sign and compare values within the same currency or unit.
+
+`check(article, headline)` returns the legacy `supported` and `unsupported` fields along with `status`, `claims`, and ranked source `evidence`. The statuses are `supported`, `unsupported`, and `insufficient_evidence`. Each claim carries a reason and evidence sentences. A supported claim links to matching evidence. Other claims link to conflicting or related context where available. Evidence offsets are zero-based Python string indices with an exclusive end and refer to the exact article passed in.
+
+A supported headline has support for the claims extracted by this checker. Full semantic entailment, implicit facts, and unrecognized mentions require further evaluation. Headlines with zero extracted claims receive `insufficient_evidence`.
+
+From the repository directory, annotate the saved B2 candidates for the campus set.
+
+```sh
+shared=../dataset/headline-shared
+python src/fact_check.py \
+  --requests "$shared/outputs/requests_campus.jsonl" \
+  --headlines "$shared/outputs/campus_b2_n5.jsonl" \
+  --out "$shared/outputs/fact_checked/campus_b2_n5.jsonl"
+```
+
+The output retains candidate order and adds a `fact_check` record to each candidate. Keep it with the private outputs because the evidence contains excerpts from source articles. For the existing system comparison, pass `--checker fact_check` to `src/compare_systems.py`. Its headline count includes insufficient evidence. Run the regression checks with `PYTHONPATH=src python -m unittest discover -s tests`.
+
+## B3 reranking
+
+B3 requires a nonempty headline, the requested length and a supported verdict from the checker. Among eligible candidates, it prefers fewer surface readability issues, then greater weighted headline-term coverage in the article, then coverage in supporting evidence. The original B2 rank breaks ties.
+
+```sh
+shared=../dataset/headline-shared
+python src/rerank.py \
+  --requests "$shared/outputs/requests_campus.jsonl" \
+  --headlines "$shared/outputs/fact_checked/campus_b2_n5.jsonl" \
+  --out "$shared/outputs/reranked/campus_b3.jsonl" \
+  --report "$shared/outputs/reranked/campus_b3_metrics.json"
+```
+
+When B3 selects a headline, the top-level `headline` and first candidate identify it, and `selection.source_rank` records its original rank. When B3 abstains, `selection.status` is `no_eligible_candidate` and the headline is empty. Every candidate retains its check and evidence, plus its original rank and any blocking constraints for later repair.
+
+The paired report compares the original first candidate against B3 over all supplied requests. Joint success uses the same checker for both systems. Human review can measure factual accuracy and headline quality.
+
+## B4 repair
+
+B4 carries forward B3 selections and repairs requests where B3 abstained. It tries a unique quantity correction in the same article context, a limited length edit to a supported draft, or a relevant complete sentence from retrieved evidence. Evidence rewrites retain supported names from the draft. Each request gets up to two new checks. The first edit that meets the length target, receives a supported verdict, and passes the surface readability checks becomes the selected headline.
+
+```sh
+shared=../dataset/headline-shared
+python src/repair.py \
+  --requests "$shared/outputs/requests_campus.jsonl" \
+  --headlines "$shared/outputs/reranked/campus_b3.jsonl" \
+  --out "$shared/outputs/repaired/campus_b4.jsonl" \
+  --report "$shared/outputs/repaired/campus_b4_metrics.json"
+```
+
+The edited headline, its provenance, and its new check are recorded in `repair.attempts`. When B4 selects a repair, it places the repaired candidate first and keeps the original B3 candidates in order after it. Otherwise an abstention still has an empty headline. The paired report counts joint success across every request, recovery among B3 abstentions, and remaining abstentions. The program uses local deterministic edits and the existing checker. Human review can measure semantic accuracy and whether the edits read naturally as headlines.
+
+### Model-based B4
+
+Model-based B4 uses the B2 training prompt and a 256-token encoder limit. The first round decodes up to ten candidates at the original target. The second uses a shorter character prefix or sixteen beams at the original word target. It can ban up to two explicit conflicting claim strings. Every new eligible headline passes the original length constraint and the same fact checker. B3 selections carry forward, and the batch writes each dataset separately.
+
+```sh
+shared=../dataset/headline-shared
+python src/regenerate_b4.py --outputs "$shared/outputs" \
+  --model "$shared/models/b2/final" --out-dir "$shared/outputs/regenerated"
+```
+
+Run the same evaluation over stored B0, B1, B2, B3 and regenerated B4 outputs.
+
+```sh
+set_name=campus
+python src/compare_systems.py --joint --checker fact_check \
+  --requests "$shared/outputs/requests_${set_name}.jsonl" \
+  --system "B0=$shared/outputs/headlines/${set_name}_b0.jsonl" \
+  --system "B1=$shared/outputs/headlines/${set_name}_b1.jsonl" \
+  --system "B2=$shared/outputs/headlines/${set_name}_b2.jsonl" \
+  --system "B3=$shared/outputs/reranked/${set_name}_b3.jsonl" \
+  --system "B4=$shared/outputs/regenerated/${set_name}_b4.jsonl" \
+  --title "Campus B0–B4 comparison" --out "results/b0_b4_${set_name}.md"
 ```
 
 ## Data and models (Google Drive)

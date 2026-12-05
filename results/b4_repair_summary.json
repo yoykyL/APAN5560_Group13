@@ -1,0 +1,78 @@
+{
+  "comparison": "B3 vs. B4 on the same requests and fixed B3 selections",
+  "success_metric": "Selected headline meets the length constraint and passes the rule-based fact checker",
+  "max_attempts_per_request": 2,
+  "overall": {
+    "requests": 2068,
+    "repair_attempts": 34,
+    "requests_with_repair_attempt": 33,
+    "b3_abstained": 1013,
+    "b4_abstained": 985,
+    "b3_passes_both": 1055,
+    "b4_passes_both": 1083,
+    "gained_passes": 28,
+    "successful_repairs_by_method": {
+      "evidence_rewrite": 17,
+      "length_edit": 9,
+      "quantity_correction": 2
+    }
+  },
+  "datasets": {
+    "campus": {
+      "requests": 68,
+      "b3_passes_both": 38,
+      "b3_abstained": 30,
+      "b4_passes_both": 40,
+      "b4_abstained": 28,
+      "gained_passes": 2,
+      "repair_attempts": 2,
+      "successful_repairs_by_method": {
+        "evidence_rewrite": 2
+      },
+      "requests_with_repair_attempt": 2
+    },
+    "ccnews": {
+      "requests": 500,
+      "b3_passes_both": 271,
+      "b3_abstained": 229,
+      "b4_passes_both": 275,
+      "b4_abstained": 225,
+      "gained_passes": 4,
+      "repair_attempts": 4,
+      "successful_repairs_by_method": {
+        "length_edit": 1,
+        "evidence_rewrite": 3
+      },
+      "requests_with_repair_attempt": 4
+    },
+    "xsum": {
+      "requests": 500,
+      "b3_passes_both": 265,
+      "b3_abstained": 235,
+      "b4_passes_both": 273,
+      "b4_abstained": 227,
+      "gained_passes": 8,
+      "repair_attempts": 11,
+      "successful_repairs_by_method": {
+        "length_edit": 3,
+        "evidence_rewrite": 5
+      },
+      "requests_with_repair_attempt": 10
+    },
+    "numhg": {
+      "requests": 1000,
+      "b3_passes_both": 481,
+      "b3_abstained": 519,
+      "b4_passes_both": 495,
+      "b4_abstained": 505,
+      "gained_passes": 14,
+      "repair_attempts": 17,
+      "successful_repairs_by_method": {
+        "evidence_rewrite": 7,
+        "length_edit": 5,
+        "quantity_correction": 2
+      },
+      "requests_with_repair_attempt": 17
+    }
+  }
+}
