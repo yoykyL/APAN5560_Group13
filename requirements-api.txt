@@ -1,0 +1,7 @@
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+pandas>=2.2,<4
+spacy>=3.8,<3.9
+transformers==5.25.0
+torch==2.15.0
+sentencepiece

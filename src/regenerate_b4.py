@@ -87,7 +87,7 @@ def choose_titles(request, row, titles, seen, checker, reranker):
     return candidates, {"novel": len(novel), "length_compliant": len(fitting), "fact_supported": len(supported)}
 
 
-def run(requests, rows, decoder, checker, reranker, label=""):
+def run(requests, rows, decoder, checker, reranker, label="", *, retain_alternatives=False):
     by_id = {r["id"]: r for r in requests}
     b3 = {row["id"]: row for row in rows}
     if len(by_id) != len(requests) or len(b3) != len(rows) or b3.keys() != by_id.keys():
@@ -134,15 +134,17 @@ def run(requests, rows, decoder, checker, reranker, label=""):
                              "banned_claims": list(banned), "generated": len(titles), **counts}
                     row["regeneration"]["attempts"].append(audit)
                     if candidates:
-                        picked = candidates[0]
-                        picked["regeneration_attempt"] = attempt
-                        row.update(headline=picked["headline"], candidates=[picked, *b3[key]["candidates"]],
+                        recovered_candidates = candidates if retain_alternatives else candidates[:1]
+                        for candidate in recovered_candidates:
+                            candidate["regeneration_attempt"] = attempt
+                        row.update(headline=recovered_candidates[0]["headline"],
+                                   candidates=[*recovered_candidates, *b3[key]["candidates"]],
                                    selection={"status": SELECTED, "source_rank": None, "repair_attempt": attempt})
                         row["regeneration"]["status"] = "repaired"
                         pending.remove(key)
                         recovered[str(attempt)] += 1
                     completed += 1
-                if completed % (decoder.batch_size * 10) == 0 or completed == attempt_count:
+                if label and (completed % (decoder.batch_size * 10) == 0 or completed == attempt_count):
                     print(f"{label} attempt {attempt}: {completed}/{attempt_count}, recovered {recovered[str(attempt)]}", flush=True)
         if completed != attempt_count:
             raise ValueError("decoder did not return exactly one result per request in this round")
