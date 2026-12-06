@@ -1,0 +1,91 @@
+{
+  "comparison": "B3, rules-only B4, and B2-decoding B4 on identical requests",
+  "metric": "Selected headline meets the original length constraint and passes fact_check",
+  "overall": {
+    "requests": 2068,
+    "decoder_attempts": 1724,
+    "b3_abstained": 1013,
+    "b3_passes_both": 1055,
+    "gained_passes": 491,
+    "b4_passes_both": 1546,
+    "b4_abstained": 522,
+    "rules_b4_passes_both": 1083,
+    "recovered_by_both_methods": 17,
+    "recovered_only_by_regeneration": 474,
+    "recovered_only_by_rules": 11,
+    "recovered_by_attempt": {
+      "2": 189,
+      "1": 302
+    }
+  },
+  "datasets": {
+    "campus": {
+      "requests": 68,
+      "decoder_attempts": 53,
+      "b3_abstained": 30,
+      "b3_passes_both": 38,
+      "gained_passes": 16,
+      "b4_passes_both": 54,
+      "b4_abstained": 14,
+      "rules_b4_passes_both": 40,
+      "recovered_by_both_methods": 2,
+      "recovered_only_by_regeneration": 14,
+      "recovered_only_by_rules": 0,
+      "recovered_by_attempt": {
+        "1": 7,
+        "2": 9
+      }
+    },
+    "ccnews": {
+      "requests": 500,
+      "decoder_attempts": 369,
+      "b3_passes_both": 271,
+      "b3_abstained": 229,
+      "gained_passes": 128,
+      "b4_passes_both": 399,
+      "b4_abstained": 101,
+      "rules_b4_passes_both": 275,
+      "recovered_by_both_methods": 3,
+      "recovered_only_by_regeneration": 125,
+      "recovered_only_by_rules": 1,
+      "recovered_by_attempt": {
+        "1": 89,
+        "2": 39
+      }
+    },
+    "xsum": {
+      "requests": 500,
+      "decoder_attempts": 400,
+      "b3_passes_both": 265,
+      "b3_abstained": 235,
+      "gained_passes": 105,
+      "b4_passes_both": 370,
+      "b4_abstained": 130,
+      "rules_b4_passes_both": 273,
+      "recovered_by_both_methods": 4,
+      "recovered_only_by_regeneration": 101,
+      "recovered_only_by_rules": 4,
+      "recovered_by_attempt": {
+        "1": 70,
+        "2": 35
+      }
+    },
+    "numhg": {
+      "requests": 1000,
+      "decoder_attempts": 902,
+      "b3_abstained": 519,
+      "b3_passes_both": 481,
+      "gained_passes": 242,
+      "b4_passes_both": 723,
+      "b4_abstained": 277,
+      "rules_b4_passes_both": 495,
+      "recovered_by_both_methods": 8,
+      "recovered_only_by_regeneration": 234,
+      "recovered_only_by_rules": 6,
+      "recovered_by_attempt": {
+        "1": 136,
+        "2": 106
+      }
+    }
+  }
+}

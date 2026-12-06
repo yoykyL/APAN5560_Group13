@@ -1,0 +1,44 @@
+{
+  "datasets": {
+    "campus": {
+      "requests": 68,
+      "candidates": 340,
+      "candidate_status": {
+        "insufficient_evidence": 119,
+        "supported": 221
+      },
+      "requests_with_supported_length_compliant_candidate": 38
+    },
+    "ccnews": {
+      "requests": 500,
+      "candidates": 2500,
+      "candidate_status": {
+        "insufficient_evidence": 942,
+        "supported": 1487,
+        "unsupported": 71
+      },
+      "requests_with_supported_length_compliant_candidate": 271
+    },
+    "xsum": {
+      "requests": 500,
+      "candidates": 2500,
+      "candidate_status": {
+        "insufficient_evidence": 1011,
+        "supported": 1445,
+        "unsupported": 44
+      },
+      "requests_with_supported_length_compliant_candidate": 265
+    },
+    "numhg": {
+      "requests": 1000,
+      "candidates": 5000,
+      "candidate_status": {
+        "insufficient_evidence": 2531,
+        "supported": 2380,
+        "unsupported": 89
+      },
+      "requests_with_supported_length_compliant_candidate": 481
+    }
+  },
+  "verified_evidence_offsets": 67839
+}

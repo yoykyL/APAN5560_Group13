@@ -1,0 +1,51 @@
+{
+  "comparison": "Original B2 first candidate vs. B3 on the same five-candidate pools",
+  "success_metric": "Selected headline meets the length constraint and passes the rule-based fact checker",
+  "overall": {
+    "requests": 2068,
+    "b2_first_length_compliant": 1005,
+    "b2_first_fact_supported": 1145,
+    "b2_first_passes_both": 559,
+    "b3_passes_both": 1055,
+    "b3_abstained": 1013,
+    "gained_passes": 496
+  },
+  "datasets": {
+    "campus": {
+      "requests": 68,
+      "b2_first_length_compliant": 33,
+      "b2_first_fact_supported": 42,
+      "b2_first_passes_both": 22,
+      "b3_passes_both": 38,
+      "b3_abstained": 30,
+      "gained_passes": 16
+    },
+    "ccnews": {
+      "requests": 500,
+      "b2_first_length_compliant": 222,
+      "b2_first_fact_supported": 313,
+      "b2_first_passes_both": 140,
+      "b3_passes_both": 271,
+      "b3_abstained": 229,
+      "gained_passes": 131
+    },
+    "xsum": {
+      "requests": 500,
+      "b2_first_length_compliant": 254,
+      "b2_first_fact_supported": 300,
+      "b2_first_passes_both": 155,
+      "b3_passes_both": 265,
+      "b3_abstained": 235,
+      "gained_passes": 110
+    },
+    "numhg": {
+      "requests": 1000,
+      "b2_first_length_compliant": 496,
+      "b2_first_fact_supported": 490,
+      "b2_first_passes_both": 242,
+      "b3_passes_both": 481,
+      "b3_abstained": 519,
+      "gained_passes": 239
+    }
+  }
+}
