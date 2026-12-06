@@ -6,6 +6,8 @@ accelerate>=0.34
 sentencepiece
 pandas
 pyarrow
+requests
+beautifulsoup4
 spacy>=3.7
 openai>=1.40
 # then: python -m spacy download en_core_web_sm
