@@ -33,7 +33,9 @@ APAN5560_Group13/
 
 ## Fact-checking and evidence retrieval
 
-The checker uses the existing spaCy English model. It evaluates detected names, dates, quantities and selected conflicts involving negation or planned events. Quantities are compared in their local predicate and participant context, with normalized units and qualifiers. The rules use USD for an unqualified dollar sign and compare values within the same currency or unit.
+The checker uses the existing spaCy English model. It evaluates detected names, dates, quantities and selected conflicts involving negation or planned events. It reparses title-case headlines when capitalization can obscure a verb next to a name. Quantities are compared in their local predicate and participant context, with normalized units and qualifiers. Ordinals such as `33rd` are checked separately from counts. Disjoint numerical bounds are flagged as conflicts. The rules use USD for an unqualified dollar sign and compare values within the same currency or unit.
+
+Calendar dates are compared in the context of the event they describe. The checker handles abbreviated month names, ISO dates and US-style slash dates with four-digit years. A source with a full date can support a headline that omits the year. A headline date that contradicts the date of the matching event is flagged as unsupported.
 
 `check(article, headline)` returns the legacy `supported` and `unsupported` fields along with `status`, `claims`, and ranked source `evidence`. The statuses are `supported`, `unsupported`, and `insufficient_evidence`. Each claim carries a reason and evidence sentences. A supported claim links to matching evidence. Other claims link to conflicting or related context where available. Evidence offsets are zero-based Python string indices with an exclusive end and refer to the exact article passed in.
 
@@ -85,7 +87,7 @@ The edited headline, its provenance, and its new check are recorded in `repair.a
 
 ### Model-based B4
 
-Model-based B4 uses the B2 training prompt and a 256-token encoder limit. The first round decodes up to ten candidates at the original target. The second uses a shorter character prefix or sixteen beams at the original word target. It can ban up to two explicit conflicting claim strings. Every new eligible headline passes the original length constraint and the same fact checker. B3 selections carry forward, and the batch writes each dataset separately.
+Model-based B4 uses the B2 training prompt and a 256-token encoder limit. The first round decodes up to ten candidates at the original target. The second uses a shorter character prefix or sixteen beams at the original word target. It can ban up to two explicit conflicting name, quantity or date strings. Every new eligible headline passes the original length constraint and the same fact checker. B3 selections carry forward, and the batch writes each dataset separately.
 
 ```sh
 shared=../dataset/headline-shared

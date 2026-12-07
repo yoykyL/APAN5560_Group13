@@ -54,7 +54,7 @@ def conflicting_terms(row):
     for candidate in row["candidates"]:
         terms = tuple(dict.fromkeys(
             claim["text"] for claim in candidate["fact_check"]["claims"]
-            if claim["kind"] in {"name", "number"} and claim["status"] == "unsupported"
+            if claim["kind"] in {"name", "number", "date"} and claim["status"] == "unsupported"
             and claim["text"].strip()
         ))
         if terms:

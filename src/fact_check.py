@@ -6,6 +6,7 @@ import re
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, replace
+from datetime import date as calendar_date
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -45,6 +46,14 @@ SPELLED = re.compile(
     rf"(?P<words>{CHUNK}(?:\s+{SCALE}(?:\s+(?:and\s+)?{CHUNK})?)*)\b",
     re.IGNORECASE,
 )
+ORDINAL_WORDS = dict(zip(
+    "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth "
+    "thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth "
+    "twentieth thirtieth fortieth fiftieth sixtieth seventieth eightieth ninetieth".split(),
+    (*range(1, 20), *range(20, 100, 10)), strict=True))
+ORDINAL = re.compile(
+    r"\b(?:(?P<digits>\d+)(?:st|nd|rd|th)|"
+    rf"(?:(?P<tens>{TENS})[- ])?(?P<word>{'|'.join(ORDINAL_WORDS)}))\b", re.I)
 UNITS = {
     "%": "percent", "percent": "percent", "per cent": "percent",
     "percentage point": "percentage_point", "percentage points": "percentage_point",
@@ -69,16 +78,26 @@ CURRENCIES = {"$": "USD", "US$": "USD", "CA$": "CAD", "C$": "CAD",
               "A$": "AUD", "£": "GBP", "€": "EUR"}
 RATE = re.compile(r"\s+(?:(?:per|each)\s+([a-z]+)|(?:a|an)\s+"
                   r"(day|night|week|month|year|hour|mile|person))\b", re.I)
-DATE_WORD = re.compile(
-    r"\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|"
-    r"Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|"
-    r"Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|today|yesterday|tomorrow)\b",
-    re.I,
-)
+MONTH = (r"Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|"
+         r"Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?")
+MONTHS = {name: i for i, name in enumerate(
+    "jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
+WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
+DATE_WORD = re.compile(rf"\b(?:{MONTH}|{'|'.join(WEEKDAYS)}|today|yesterday|tomorrow)\b", re.I)
+YEAR = r"(?:1[6-9]|20|21)\d{2}"
+DAY = r"\d{1,2}(?:st|nd|rd|th)?"
+NAMED_DATE = re.compile(
+    rf"\b(?:(?P<month>{MONTH})\.?\s+(?:(?P<day>{DAY})(?:,?\s+(?P<year>{YEAR}))?|"
+    rf"(?P<month_year>{YEAR}))|(?P<leading_day>{DAY})\s+(?P<following_month>{MONTH})\.?"
+    rf"(?:,?\s+(?P<following_year>{YEAR}))?)\b(?![,.]\d)", re.I)
+NUMERIC_DATE = re.compile(
+    rf"\b(?:(?P<iso_year>{YEAR})(?P<sep>[-/])(?P<iso_month>\d{{1,2}})(?P=sep)(?P<iso_day>\d{{1,2}})"
+    rf"|(?P<us_month>\d{{1,2}})/(?P<us_day>\d{{1,2}})/(?P<us_year>{YEAR}))\b")
 SUBJECT = {"nsubj", "nsubjpass", "csubj", "csubjpass"}
 PROSPECTIVE = {"plan", "intend", "expect", "propose", "aim", "hope", "schedule"}
 MODALS = {"will", "would", "may", "might", "could", "should"}
 ACTION_VARIANTS = {"enrol": "enroll", "organise": "organize"}
+PARADE_ACTORS = {"parade", "procession"}
 
 
 def canonical(text: str) -> str:
@@ -122,8 +141,12 @@ class Quantity:
 
 
 def names_in(doc, persons=()) -> list[tuple[Name, object]]:
-    names = [(Name(span.text, span.label_), span) for span in doc.ents
-             if span.label_ in NAME_LABELS and canonical(span.text)]
+    names = []
+    for entity in doc.ents:
+        if entity.label_ in NAME_LABELS:
+            span = trim_name(entity)
+            if len(span) and canonical(span.text):
+                names.append((Name(span.text, entity.label_), span))
     surnames = {name.key.split()[-1] for name in persons if name.label == "PERSON"}
     for token in doc:
         if (token.pos_ == "PROPN" and canonical(token.text) in surnames
@@ -132,11 +155,69 @@ def names_in(doc, persons=()) -> list[tuple[Name, object]]:
     return sorted(names, key=lambda item: item[1].start)
 
 
+def trim_name(span):
+    for token in span:
+        if token.pos_ == "VERB" and any(t.dep_ in SUBJECT and t.i < token.i for t in token.children):
+            return span[:token.i - span.start]
+    if len(span) > 1 and (span[-1].lower_ == "to" or (
+        span[-1].pos_ == "AUX" and span[-1].dep_ in {"aux", "auxpass"} and span[-1].head.i >= span.end
+    )):
+        return span[:-1]
+    return span
+
+
 def temporal(doc):
-    return [span for span in doc.ents if span.label_ == "TIME" or
-            (span.label_ == "DATE" and
-             (DATE_WORD.search(span.text)
-              or re.fullmatch(r"(?:1[6-9]|20|21)\d\d|\d{1,4}[-/]\d{1,2}[-/]\d{1,4}", span.text)))]
+    # Recognize complete calendar dates even when headline casing confuses NER.
+    dates = [doc.char_span(*match.span(), alignment_mode="expand")
+             for pattern in (NAMED_DATE, NUMERIC_DATE) for match in pattern.finditer(doc.text)
+             if date_key(match[0])[0] == "calendar"]
+    dates = [span for span in dates if span is not None]
+    for entity in doc.ents:
+        if entity.label_ == "TIME" or (entity.label_ == "DATE" and
+                (DATE_WORD.search(entity.text) or re.fullmatch(YEAR, entity.text))):
+            if not any(span.start < entity.end and entity.start < span.end for span in dates):
+                dates.append(entity)
+    return sorted(dates, key=lambda span: span.start)
+
+
+def date_key(text):
+    key = canonical(text)
+    month = day = year = None
+    if match := NAMED_DATE.fullmatch(text):
+        month = MONTHS[(match["month"] or match["following_month"])[:3].lower()]
+        raw_day = match["day"] or match["leading_day"]
+        day = int(re.sub(r"\D", "", raw_day)) if raw_day else None
+        raw_year = match["year"] or match["month_year"] or match["following_year"]
+        year = int(raw_year) if raw_year else None
+    elif match := NUMERIC_DATE.fullmatch(text):
+        month = int(match["iso_month"] or match["us_month"])
+        day = int(match["iso_day"] or match["us_day"])
+        year = int(match["iso_year"] or match["us_year"])
+    elif re.fullmatch(MONTH, key, re.I):
+        month = MONTHS[key[:3]]
+    elif re.fullmatch(YEAR, key):
+        year = int(key)
+    elif key in WEEKDAYS:
+        return "weekday", key
+    else:
+        return "literal", key
+    try:
+        calendar_date(year or 2000, month if month is not None else 1, day if day is not None else 1)
+    except ValueError:
+        return "literal", key
+    return "calendar", (year, month, day)
+
+
+def date_comparison(wanted, found):
+    kind, query = wanted
+    other_kind, evidence = found
+    if kind != other_kind:
+        return INSUFFICIENT
+    if kind != "calendar":
+        return SUPPORTED if query == evidence else UNSUPPORTED if kind == "weekday" else INSUFFICIENT
+    if any(a is not None and b is not None and a != b for a, b in zip(query, evidence)):
+        return UNSUPPORTED
+    return SUPPORTED if all(a is None or a == b for a, b in zip(query, evidence)) else INSUFFICIENT
 
 
 def verb_scope(token):
@@ -163,7 +244,9 @@ def scope_for(verb, names) -> Scope:
                       if span.end == verb.i and span.root.head == verb and span.root.dep_ == "compound"), None)
     if any(t.dep_ == "neg" for t in verb.children):
         mode = "negated"
-    elif (any(t.dep_ in {"aux", "auxpass"} and t.lemma_.casefold() in MODALS for t in verb.children)
+    elif (any(t.dep_ in {"aux", "auxpass"} and (
+            t.lemma_.casefold() in MODALS or t.lower_ == "to" and verb.dep_ == "ROOT"
+          ) for t in verb.children)
           or verb.lemma_.casefold() in PROSPECTIVE
           or (verb.dep_ == "xcomp" and verb.head.lemma_.casefold() in PROSPECTIVE)):
         mode = "prospective"
@@ -201,11 +284,12 @@ def relation(qualifier: str | None) -> str:
 def quantities(doc, names, dates) -> list[Quantity]:
     excluded = [(span.start_char, span.end_char) for _, span in names]
     excluded.extend((span.start_char, span.end_char) for span in dates)
-    matches = [(match, True) for match in NUMBER.finditer(doc.text)]
-    matches.extend((match, False) for match in SPELLED.finditer(doc.text))
+    matches = [(match, "digits") for match in NUMBER.finditer(doc.text)]
+    matches.extend((match, "words") for match in SPELLED.finditer(doc.text))
+    matches.extend((match, "ordinal") for match in ORDINAL.finditer(doc.text))
     found = []
     occupied = []
-    for match, digits in sorted(matches, key=lambda item: (item[0].start(), -item[0].end())):
+    for match, kind in sorted(matches, key=lambda item: (item[0].start(), -item[0].end())):
         start, end = match.span()
         if any(lo < end and start < hi for lo, hi in excluded + occupied):
             continue
@@ -213,9 +297,11 @@ def quantities(doc, names, dates) -> list[Quantity]:
         if existing is None:
             continue
         surface = doc.text
-        suffix = UNIT.match(surface, end)
-        currency = match.group("currency") if digits else None
-        if suffix:
+        suffix = UNIT.match(surface, end) if kind != "ordinal" else None
+        currency = match["currency"] if kind == "digits" else None
+        if kind == "ordinal":
+            unit = kind
+        elif suffix:
             unit = UNITS[suffix[1].casefold()]
             end = suffix.end()
         else:
@@ -223,17 +309,23 @@ def quantities(doc, names, dates) -> list[Quantity]:
         if currency:
             prefix_unit = CURRENCIES.get(currency.strip().upper(), currency.strip().upper())
             unit = prefix_unit if unit in {"count", prefix_unit} else "ambiguous_currency"
-        rate = RATE.match(surface, end)
+        rate = RATE.match(surface, end) if kind != "ordinal" else None
         if rate:
             end = rate.end()
-        value = (Decimal(match["digits"].replace(",", "").replace("−", "-")) *
-                 Decimal(int(SCALES[match["scale"].lower()]) if match["scale"] else 1)
-                 if digits else spelled_value(match["words"]))
+        if kind == "ordinal":
+            value = Decimal(match["digits"] or (
+                NUMBER_WORDS.get((match["tens"] or "").lower(), 0) + ORDINAL_WORDS[match["word"].lower()]))
+        elif kind == "digits":
+            scale = int(SCALES[match["scale"].lower()]) if match["scale"] else 1
+            value = Decimal(match["digits"].replace(",", "").replace("−", "-")) * scale
+        else:
+            value = spelled_value(match["words"])
         measure = next((t.head.lemma_.casefold() for t in existing
-                        if t.dep_ == "nummod" and t.head.pos_ in {"NOUN", "PROPN"}
+                        if (t.dep_ == "nummod" or kind == "ordinal" and t.dep_ in {"amod", "compound"})
+                        and t.head.pos_ in {"NOUN", "PROPN"}
                         and not existing.start <= t.head.i < existing.end), "")
         scope = scope_for(verb_scope(existing.root), names)
-        qualifier = relation(match["qualifier"])
+        qualifier = relation(match["qualifier"]) if kind != "ordinal" else "eq"
         prefix = surface[max(0, start - 24):start]
         role = re.search(r"\b(by|to|from)\s*$", prefix, re.I)
         basis = (rate[1] or rate[2]).casefold() if rate else ""
@@ -291,7 +383,7 @@ def count_item(item: str) -> str:
 def same_measure(query: Quantity, candidate: Quantity) -> bool:
     return (query.unit == candidate.unit != "ambiguous_currency" and query.rate == candidate.rate
             and query.role == candidate.role
-            and (query.unit != "count" or not query.item
+            and (query.unit not in {"count", "ordinal"} or not query.item
                  or count_item(query.item) == count_item(candidate.item)))
 
 
@@ -311,6 +403,18 @@ def value_supports(query: Quantity, candidate: Quantity) -> bool:
     if h in {"ge", "gt"}:
         return s in {"eq", "ge", "gt"} and (b > a or (b == a and (h == "ge" or s == "gt")))
     return s in {"eq", "le", "lt"} and (b < a or (b == a and (h == "le" or s == "lt")))
+
+
+def values_conflict(first: Quantity, second: Quantity) -> bool:
+    # Compare two intervals. Equality supplies both endpoints, and strict
+    # bounds exclude the endpoint even when the other interval includes it.
+    for lower, upper in ((first, second), (second, first)):
+        if lower.relation in {"eq", "ge", "gt"} and upper.relation in {"eq", "le", "lt"}:
+            if lower.value > upper.value or (
+                lower.value == upper.value and (lower.relation == "gt" or upper.relation == "lt")
+            ):
+                return True
+    return False
 
 
 class Article:
@@ -334,14 +438,40 @@ class Article:
     def sentence_ids(self, token_ids):
         return {self.index.token_sentences[i] for i in token_ids}
 
-    def headline_names(self, headline):
-        names = names_in(headline, self.name_values)
-        matches = sorted(self.name_matcher(headline), key=lambda match: (match[1] - match[2], match[1]))
+    def parse_headline(self, headline, nlp):
+        words = [token for token in headline if token.is_alpha]
+        if not words or sum(token.is_title for token in words) <= len(words) / 2:
+            return headline
+        protected = {i for _, start, end in self.name_matcher(headline) for i in range(start, end)}
+        protected.update(i for span in temporal(headline) for i in range(span.start, span.end))
+        pieces = []
+        for token in headline:
+            # Keep character offsets and preserve source entity spellings.
+            text = token.lower_ if token.i not in protected and token.is_title and token.is_ascii else token.text
+            pieces.append(text + token.whitespace_)
+        return nlp("".join(pieces))
+
+    def headline_names(self, headline, parsed=None):
+        if parsed is None:
+            parsed = headline
+        names = []
+        for name, original in names_in(headline, self.name_values):
+            span = parsed.char_span(original.start_char, original.end_char)
+            if span is not None:
+                span = trim_name(span)
+                if len(span) and not (
+                    ORDINAL.fullmatch(span[0].text) and span[0].dep_ in {"amod", "nummod"}
+                    and not any(token.pos_ == "PROPN" for token in span)
+                ):
+                    text = headline.text[span.start_char:span.end_char]
+                    names.append((Name(text, name.label), span))
+        matches = sorted(self.name_matcher(parsed), key=lambda match: (match[1] - match[2], match[1]))
         for label, start, end in matches:
-            span = headline[start:end]
+            span = parsed[start:end]
             if (any(token.pos_ == "PROPN" for token in span)
                     and not any(known.start < end and start < known.end for _, known in names)):
-                names.append((Name(span.text, headline.vocab.strings[label]), span))
+                text = headline.text[span.start_char:span.end_char]
+                names.append((Name(text, headline.vocab.strings[label]), span))
         return sorted(names, key=lambda item: item[1].start)
 
     def name_evidence(self, name):
@@ -368,17 +498,27 @@ def verdict(kind, text, status, reason, source, query, hits=None):
 def quantity_verdict(quantity, source, query):
     contextual = [item for item in source.quantities
                   if same_scope(quantity.scope, item.scope, source.name_values)]
+    if not contextual and quantity.unit == "ordinal" and quantity.scope.actor:
+        actor = quantity.scope.actor
+        # A named parade can be referred to as "the procession" in the same
+        # article. Only resolve this when there is one named parade in the source.
+        if (actor.key.split()[-1:] == ["parade"] and
+            {name.key for name in source.name_values if name.key.split()[-1:] == ["parade"]
+             and name.label != "COMMON"} == {actor.key}):
+            contextual = [item for item in source.quantities
+                          if item.scope.actor and item.scope.actor.label == "COMMON"
+                          and item.scope.actor.key in PARADE_ACTORS
+                          and same_scope(replace(quantity.scope, actor=None), item.scope, source.name_values)]
     compatible = [item for item in contextual if same_measure(quantity, item)]
-    supported = [item for item in compatible
-                 if quantity.scope.mode == item.scope.mode and value_supports(quantity, item)]
+    same_mode = [item for item in compatible if quantity.scope.mode == item.scope.mode]
+    supported = [item for item in same_mode if value_supports(quantity, item)]
     if supported:
         status, reason, selected = SUPPORTED, "matching_quantity_in_context", supported
     elif compatible:
-        exact_conflicts = all(item.relation == quantity.relation == "eq"
-                              and item.value != quantity.value for item in compatible)
-        status = UNSUPPORTED if exact_conflicts else INSUFFICIENT
-        reason, selected = ("quantity_value_conflict" if exact_conflicts
-                            else "quantity_or_qualifier_unverified"), compatible
+        conflict = bool(same_mode) and all(values_conflict(quantity, item) for item in same_mode)
+        status = UNSUPPORTED if conflict else INSUFFICIENT
+        reason = "quantity_value_conflict" if conflict else "quantity_or_qualifier_unverified"
+        selected = same_mode or compatible
     elif contextual:
         status, reason, selected = INSUFFICIENT, "quantity_unit_or_item_unverified", contextual
     else:
@@ -392,6 +532,56 @@ def event_focus(verb):
             if child.dep_ not in SUBJECT and child.dep_ not in {"conj", "advcl", "relcl"}
             for word in child.subtree if word.pos_ in {"NOUN", "PROPN"}
             and word.ent_type_ not in {"DATE", "TIME"}}
+
+
+def date_role(span):
+    preceding = span.doc[span.start - 1].lower_ if span.start else ""
+    return preceding if preceding in {"by", "from", "to", "until", "before", "after", "since"} else ""
+
+
+def date_predicate(span):
+    predicate = verb_scope(span.root)
+    if span.start:
+        preceding = span.doc[span.start - 1]
+        if preceding.pos_ == "ADP" and preceding.head.i < span.start:
+            predicate = verb_scope(preceding)
+    # "To kick off the evening on Nov. 17, Columbia lit the trees" puts
+    # the date on the introductory phrase that dates the main action.
+    if (predicate.dep_ == "advcl" and predicate.i < predicate.head.i
+            and predicate.lemma_.casefold() == "kick"
+            and any(t.dep_ == "prt" and t.lower_ == "off" for t in predicate.children)
+            and any(t.dep_ == "dobj" and t.lemma_.casefold() in {"day", "evening", "night", "morning"}
+                    for t in predicate.children)):
+        predicate = predicate.head
+    return predicate if not span.start <= predicate.i < span.end else None
+
+
+def date_verdict(span, text, names, source, query):
+    wanted = date_key(text)
+    predicate = date_predicate(span)
+    scope = scope_for(predicate, names) if predicate is not None else None
+    focus = event_focus(predicate) if predicate is not None else set()
+    contextual = []
+    for item in source.dates:
+        if date_role(span) != date_role(item):
+            continue
+        verb = date_predicate(item)
+        event = scope_for(verb, source.names) if verb is not None else None
+        if (scope is None or (event is not None and same_scope(scope, event, source.name_values)
+                and scope.mode == event.mode and (not focus or bool(focus & event_focus(verb))))):
+            contextual.append((date_comparison(wanted, date_key(item.text)), item))
+    selected = [item for result, item in contextual if result == SUPPORTED]
+    if selected:
+        status, reason = SUPPORTED, "date_found"
+    elif (scope is not None and contextual
+          and all(result == UNSUPPORTED for result, _ in contextual)):
+        status, reason = UNSUPPORTED, "date_value_conflict"
+        selected = [item for _, item in contextual]
+    else:
+        status, reason = INSUFFICIENT, "date_unverified"
+        selected = [item for _, item in contextual]
+    return verdict("date", text, status, reason, source, query,
+                   source.sentence_ids(item.root.i for item in selected))
 
 
 def event_verdicts(headline, names, source, query):
@@ -425,27 +615,20 @@ class FactChecker:
 
     def _check(self, source, headline):
         query = terms(headline)
-        names = source.headline_names(headline)
-        dates = temporal(headline)
+        parsed = source.parse_headline(headline, self.nlp)
+        names = source.headline_names(headline, parsed)
+        dates = temporal(parsed)
         claims = []
         for name, _ in names:
             hits = source.name_evidence(name)
             claims.append(verdict("name", name.text, SUPPORTED if hits else INSUFFICIENT,
                                   "name_found" if hits else "name_unverified", source, query, hits))
-        for date in dates:
-            key = canonical(date.text)
-            predicate = verb_scope(date.root)
-            scope = scope_for(predicate, names)
-            hits = source.sentence_ids(item.root.i for item in source.dates
-                                       if " " + key + " " in " " + canonical(item.text) + " "
-                                       and (predicate == date.root or same_scope(
-                                           scope, scope_for(verb_scope(item.root), source.names),
-                                           source.name_values)))
-            claims.append(verdict("date", date.text, SUPPORTED if hits else INSUFFICIENT,
-                                  "date_found" if hits else "date_unverified", source, query, hits))
-        claims.extend(quantity_verdict(number, source, query)
-                      for number in quantities(headline, names, dates))
-        claims.extend(event_verdicts(headline, names, source, query))
+        claims.extend(date_verdict(span, headline.text[span.start_char:span.end_char], names, source, query)
+                      for span in dates)
+        claims.extend(quantity_verdict(replace(number, text=headline.text[number.start:number.end]),
+                                       source, query)
+                      for number in quantities(parsed, names, dates))
+        claims.extend(event_verdicts(parsed, names, source, query))
         unverified = [claim for claim in claims if claim["status"] != SUPPORTED]
         if any(claim["status"] == UNSUPPORTED for claim in claims):
             status = UNSUPPORTED
