@@ -18,7 +18,7 @@ MAX_SOURCE_LEN = 256
 
 
 class B2Decoder:
-    def __init__(self, path: Path, batch_size: int):
+    def __init__(self, path: Path, batch_size: int, *, bfloat16: bool = False):
         import torch
         from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
@@ -27,7 +27,10 @@ class B2Decoder:
         self.device = ("cuda" if torch.cuda.is_available()
                        else "mps" if torch.backends.mps.is_available() else "cpu")
         self.tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
-        self.model = AutoModelForSeq2SeqLM.from_pretrained(path, local_files_only=True).to(self.device).eval()
+        options = {"torch_dtype": torch.bfloat16} if bfloat16 else {}
+        self.model = AutoModelForSeq2SeqLM.from_pretrained(
+            path, local_files_only=True, **options
+        ).to(self.device).eval()
         print(f"Decoding on {self.device}", flush=True)
 
     def batches(self, jobs, beams, banned):
@@ -54,7 +57,7 @@ def conflicting_terms(row):
     for candidate in row["candidates"]:
         terms = tuple(dict.fromkeys(
             claim["text"] for claim in candidate["fact_check"]["claims"]
-            if claim["kind"] in {"name", "number"} and claim["status"] == "unsupported"
+            if claim["kind"] in {"name", "number", "date"} and claim["status"] == "unsupported"
             and claim["text"].strip()
         ))
         if terms:
@@ -165,10 +168,11 @@ def main():
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--sets", nargs="+", choices=SETS, default=SETS)
     parser.add_argument("--batch-size", type=int, default=4)
+    parser.add_argument("--bfloat16", action="store_true", help="load the model in bfloat16 for batch inference")
     args = parser.parse_args()
     if args.batch_size <= 0:
         parser.error("--batch-size must be positive")
-    decoder = B2Decoder(args.model, args.batch_size)
+    decoder = B2Decoder(args.model, args.batch_size, bfloat16=args.bfloat16)
     checker, reranker = default_checker(), Reranker()
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for name in args.sets:

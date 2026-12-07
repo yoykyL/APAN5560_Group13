@@ -62,10 +62,12 @@ class RegenerationTest(unittest.TestCase):
         rejected["fact_check"]["claims"] = [
             {"kind": "name", "status": "insufficient_evidence", "text": "City"},
             {"kind": "number", "status": "unsupported", "text": "150"},
+            {"kind": "date", "status": "unsupported", "text": "Nov. 18"},
         ]
         request = {"unit": "chars", "target": 70}
         self.assertEqual(decoding_plan(request, {"candidates": [rejected]}, 1), (70, 10, ()))
-        self.assertEqual(decoding_plan(request, {"candidates": [rejected]}, 2), (60, 10, ("150",)))
+        self.assertEqual(decoding_plan(request, {"candidates": [rejected]}, 2),
+                         (60, 10, ("150", "Nov. 18")))
 
     def test_joint_uses_all_requests_and_canonical_lengths(self):
         requests = {key: {"id": key, "article": "City approves budget.", "unit": "words", "target": 3}

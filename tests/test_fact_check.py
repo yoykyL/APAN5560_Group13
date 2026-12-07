@@ -87,3 +87,69 @@ class FactCheckTest(unittest.TestCase):
         self.assertEqual(result["status"], INSUFFICIENT)
         self.assertFalse(result["supported"])
         self.assertEqual(result["claims"], [])
+
+    def test_ordinals_and_title_case_entity_boundary(self):
+        article = "The Harlem Holiday Lights Parade marked its 33rd year on Nov. 18, 2024."
+        supported, wrong, spelled = self.checker.check_candidates(article, [
+            "Harlem Holiday Lights Parade Marks Its 33rd Year on November 18",
+            "Harlem Holiday Lights Parade Marks Its 40th Year on November 18",
+            "Harlem Holiday Lights Parade marks its thirty-third year",
+        ])
+        self.assertEqual(supported["status"], SUPPORTED)
+        self.assertEqual([claim["text"] for claim in supported["claims"] if claim["kind"] == "name"],
+                         ["Harlem Holiday Lights Parade"])
+        self.assertEqual(wrong["status"], UNSUPPORTED)
+        self.assertEqual(wrong["unsupported"], ["number:40th"])
+        self.assertEqual(spelled["status"], SUPPORTED)
+
+    def test_ordinal_in_named_parade_referenced_as_procession(self):
+        article = ("The Harlem Holiday Lights Parade began after sunset. "
+                   "The procession marked the celebration's 33rd year.")
+        right, wrong = self.checker.check_candidates(article, [
+            "Harlem Holiday Lights Parade marks its 33rd year",
+            "Harlem Holiday Lights Parade marks its 40th year",
+        ])
+        self.assertEqual(right["status"], SUPPORTED)
+        self.assertEqual(wrong["status"], UNSUPPORTED)
+
+    def test_dates_are_verified_against_the_matching_event(self):
+        article = "Acme opened the museum on June 12, 2025. Acme opened a library on June 15, 2025."
+        right, wrong_day, wrong_year, same_date = self.checker.check_candidates(article, [
+            "Acme Opens Museum on Jun. 12", "Acme Opens Museum on June 15",
+            "Acme Opens Museum on June 12, 2026", "Acme Opens Museum on 2025-06-12",
+        ])
+        self.assertEqual(right["status"], SUPPORTED)
+        self.assertEqual(same_date["status"], SUPPORTED)
+        for result in (wrong_day, wrong_year):
+            self.assertEqual(result["status"], UNSUPPORTED)
+            claim = next(claim for claim in result["claims"] if claim["kind"] == "date")
+            self.assertEqual(claim["reason"], "date_value_conflict")
+            self.assertTrue(claim["evidence"])
+            for span in claim["evidence"]:
+                self.assertIn("museum", span["text"])
+                self.assertEqual(span["text"], article[span["start"]:span["end"]])
+        self.assertEqual(check("Acme opened the museum in June.",
+                               "Acme Opened the Museum on June 12")["status"], INSUFFICIENT)
+
+    def test_date_in_opening_phrase_can_date_the_main_event(self):
+        article = "To kick off the evening on Nov. 17, Columbia lit the trees on its Manhattanville campus."
+        right, wrong = self.checker.check_candidates(article, [
+            "Columbia lit the trees on its Manhattanville campus on Nov. 17",
+            "Columbia lit the trees on its Manhattanville campus on Nov. 18",
+        ])
+        self.assertEqual(right["status"], SUPPORTED)
+        self.assertEqual(wrong["unsupported"], ["date:Nov. 18"])
+
+    def test_qualified_numbers_distinguish_contradiction_from_uncertainty(self):
+        article = "The parade drew 2,000 people."
+        right, wrong, strictly_wrong = self.checker.check_candidates(article, [
+            "Parade Draws More Than 1,000 People",
+            "Parade Draws More Than 3,000 People",
+            "Parade draws more than 2,000 people",
+        ])
+        self.assertEqual(right["status"], SUPPORTED)
+        self.assertEqual(wrong["unsupported"], ["number:More Than 3,000"])
+        self.assertEqual(wrong["status"], UNSUPPORTED)
+        self.assertEqual(strictly_wrong["status"], UNSUPPORTED)
+        self.assertEqual(check("The parade drew at least 2,000 people.",
+                               "Parade draws more than 3,000 people")["status"], INSUFFICIENT)
