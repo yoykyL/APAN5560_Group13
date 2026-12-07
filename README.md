@@ -109,6 +109,8 @@ python src/compare_systems.py --joint --checker fact_check \
   --title "Campus B0–B4 comparison" --out "results/b0_b4_${set_name}.md"
 ```
 
+The [NumHG rerun](results/b0_b4_numhg_checker_fix.md) uses the updated checker on the same 1,000 requests. Join the per-request B3 and B4 JSONL files to `requests_numhg.jsonl` by `id` for numerical evaluation. An abstention has an empty `headline` and `selection.status` set to `no_eligible_candidate`.
+
 ## FastAPI and Docker
 
 Use the repository directory for these commands. The service loads the spaCy checker at startup. Set `HEADLINE_MODEL_DIR` to the B2 `final/` directory to load generation once per worker. Keep one worker when serving the local model.
