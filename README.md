@@ -2,7 +2,8 @@
 
 APAN 5560 Group 13. An English headline assistant that writes headlines of a requested length for news and campus articles, then checks every name and number in each headline against the article.
 
-This repository holds **code and small result files only**. All datasets, generated outputs, and trained models are stored separately in a shared Google Drive folder (see [Data and models](#data-and-models-google-drive)).
+This repository holds **code and small result files only**. All datasets, generated outputs, and trained models are stored separately in a shared Google Drive folder https://drive.google.com/drive/folders/1LHHrIHqp8TZJL4x3lyFKtIlbgx7Xz8a0?usp=drive_link
+(see [Data and models](#data-and-models-google-drive)).
 
 ## Repository structure
 
@@ -165,7 +166,11 @@ headline-shared/
 │   ├── campus/        campus_articles.csv and saved article pages
 │   └── screened/      train_screened.jsonl, removed.jsonl, review sheets
 ├── outputs/           request files and generated headlines per system
-└── models/
-    ├── b1/            fine-tuned model (cleaned data) + training_record.json
-    └── b2/            fine-tuned model (fact-screened data) + training_record.json
+├── models/
+|   ├── b1/            fine-tuned model (cleaned data) + training_record.json
+|   └── b2/            fine-tuned model (fact-screened data) + training_record.json
+├── demo/
+|   ├── demo test/     demo test screenshots
+|   └── requests/      request files for generating and checking functions
+|   └── generating and checking results
 ```
